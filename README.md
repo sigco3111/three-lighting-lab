@@ -63,12 +63,12 @@ fx.dispose();
 
 ## 기술과 검증
 
-- HTML, CSS, JavaScript ES modules. `index.html`이 화면, `demo.mjs`가 데모 장면과 입력, `lighting.mjs`가 재사용 코드를 담당합니다. `three-vendor.mjs`는 Three.js `0.183.2`의 ESM 번들입니다.
+- HTML, CSS, JavaScript ES modules. `index.html`은 화면, `demo.mjs`는 입력·렌더링, `scenes.mjs`는 데모 장면, `lighting.mjs`는 재사용 조명 코드를 담당합니다. Three.js와 GLTFLoader는 모두 `0.183.2`입니다.
 - WebGL2 캔버스 한 개를 사용합니다. 뷰포트에서 캔버스 크기를 계산하고 픽셀 비율을 제한합니다. 일부 프리셋만 매 프레임 다시 그립니다. WebGL2 초기화를 못 하면 정지 이미지로 안내하고, 프리셋 설명과 설정 코드는 계속 볼 수 있습니다.
-- 프로젝트의 데모에는 외부 API, 계정 로그인, 추적 코드, 모델 다운로드가 없습니다. Three.js 런타임과 한글 서브셋 폰트를 함께 제공하며, 원본 예시의 이미지나 영상은 포함하지 않습니다.
+- 데모는 외부 API, 로그인, 추적 코드를 쓰지 않습니다. 처음에는 인물 장면의 모델과 텍스처만 불러오고, 나머지는 해당 장면을 선택할 때 같은 사이트에서 내려받습니다. Three.js 런타임과 한글 서브셋 폰트도 같은 사이트에서 제공합니다.
 - 로컬 실행: 저장소 루트에서 `python -m http.server 8000`을 실행한 뒤 `http://localhost:8000/`을 여세요. ES modules를 쓰므로 `index.html`을 파일로 직접 여는 방식(`file://`)은 지원하지 않습니다.
 - 데스크톱 Chromium, 320/390px 터치 에뮬레이션에서 확인. 실제 iPhone Safari와 저사양 기기의 프레임률은 별도 확인이 필요합니다.
 
 ## 참고와 소재
 
-조명의 구현 아이디어는 [@darkcommis의 AI 영상 조명 레퍼런스](https://www.threads.com/@darkcommis/post/DhHVdJ3D_9O)에서 출발했습니다. 3D 데모 장면과 프리셋은 이 프로젝트에서 따로 만들었으며 원본과 제휴하지 않습니다. Three.js는 [MIT](LICENSE-THREE.txt), Noto Sans KR 한글 서브셋은 [SIL Open Font License 1.1](LICENSE-FONT.txt)입니다.
+조명의 구현 아이디어는 [@darkcommis의 AI 영상 조명 레퍼런스](https://www.threads.com/@darkcommis/post/DhHVdJ3D_9O)에서 출발했습니다. 프리셋은 이 프로젝트에서 독립적으로 구현했고 원본 이미지·영상은 포함하지 않습니다. 데모는 우리 에셋 도서관의 CC0 모델과 텍스처로 구성했습니다. 파일별 출처와 변경 내역은 [에셋 목록](ASSETS.md)에서 볼 수 있습니다. Three.js는 [MIT](LICENSE-THREE.txt), Noto Sans KR 한글 서브셋은 [SIL Open Font License 1.1](LICENSE-FONT.txt)입니다.
