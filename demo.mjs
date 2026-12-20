@@ -4,26 +4,37 @@ const $=id=>document.getElementById(id);
 const viewport=$('viewport');
 let engine, current=0, enabled=true, sceneReady=false;
 let state={strength:1,angle:0,color:PRESETS[0].color};
-const codes=['PORTRAIT','CINEMA','CITY','PRODUCT'];
-const labels=['대리석 조각 · 인물 스튜디오','세라믹 화병 · 영화 세트','비 내린 상가 골목','빈티지 카메라 · 제품 스튜디오'];
+const groups=[...new Set(PRESETS.map(p=>p.category))];
+const codes={인물:'PORTRAIT',영화:'CINEMA',도시:'CITY',제품:'PRODUCT'};
+const labels={인물:'대리석 흉상 · 인물 스튜디오',영화:'세라믹 화병 · 영화 세트',도시:'상가 골목 · 아스팔트',제품:'제품 스튜디오'};
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const pickButtons=[];
 const numbers=i=>String(i+1).padStart(2,'0');
 const catalog=$('catalog'), switcher=document.createElement('select');switcher.id='quick';switcher.setAttribute('aria-label','프리셋 고르기');$('scene-label').after(switcher);
-for(let j=0;j<4;j++){
- const block=document.createElement('section');block.className='category';const head=document.createElement('header');const cat=document.createElement('span');cat.textContent=PRESETS[j*2].category;const count=document.createElement('span');count.className='mono';count.textContent='02';head.append(cat,count);block.append(head);
- for(let i=j*2;i<j*2+2;i++){
+for(const group of groups){
+ const indices=PRESETS.map((p,i)=>p.category===group?i:-1).filter(i=>i>=0);
+ const block=document.createElement('section');block.className='category';block.setAttribute('aria-label',group);
+ const head=document.createElement('header');const cat=document.createElement('span');cat.textContent=group;const count=document.createElement('span');count.className='mono';count.textContent=String(indices.length).padStart(2,'0');head.append(cat,count);block.append(head);
+ const optgroup=document.createElement('optgroup');optgroup.label=group;
+ for(const i of indices){
   const p=PRESETS[i], b=document.createElement('button'), no=document.createElement('span'), name=document.createElement('span'), c=document.createElement('span');
-  no.textContent=numbers(i);no.className='no';no.setAttribute('aria-hidden','true');name.textContent=p.name;name.className='name';c.className='chip';c.style.setProperty('--chip',p.color);b.append(no,name,c);b.type='button';b.addEventListener('click',()=>{select(i);if(matchMedia('(max-width:620px)').matches)viewport.scrollIntoView({block:'start',behavior:reduced.matches?'instant':'smooth'});});block.append(b);pickButtons.push(b);
-  switcher.append(new Option(`${numbers(i)} · ${p.name}`,String(i)));
- }catalog.append(block);
+  no.textContent=numbers(i);no.className='no';no.setAttribute('aria-hidden','true');name.textContent=p.name;name.className='name';c.className='chip';c.style.setProperty('--chip',p.color);b.append(no,name,c);b.type='button';b.dataset.preset=p.id;b.addEventListener('click',()=>{select(i,true);if(matchMedia('(max-width:620px)').matches)viewport.scrollIntoView({block:'start',behavior:reduced.matches?'instant':'smooth'});});block.append(b);pickButtons[i]=b;
+  optgroup.append(new Option(`${numbers(i)} · ${p.name}`,String(i)));
+ }catalog.append(block);switcher.append(optgroup);
 }
-switcher.addEventListener('change',()=>select(Number(switcher.value)));
-function select(i){
+function fromHash(){return Math.max(0,PRESETS.findIndex(p=>`#${p.id}`===location.hash));}
+switcher.addEventListener('change',()=>select(Number(switcher.value),true));
+window.addEventListener('hashchange',()=>select(fromHash()));
+function caption(){
+ const p=PRESETS[current];$('plate').textContent=$('fallback').hidden?`${numbers(current)} / ${codes[p.category]}`:'01 / PORTRAIT';
+ $('scene-label').textContent=$('fallback').hidden?(engine?.label(p)??labels[p.category]):'노을 역광 예시';
+}
+function select(i,writeURL=false){
  if(!PRESETS[i])return;
  current=i; enabled=true; state={strength:1,angle:0,color:PRESETS[i].color}; const p=PRESETS[i];
+ if(writeURL)history.replaceState(null,'',`#${p.id}`);
  $('preset-name').textContent=p.name;$('meta').textContent=`${numbers(i)} / ${p.en.toUpperCase()}`;$('description').textContent=p.description;$('tech').textContent=p.method;
- $('plate').textContent=$('fallback').hidden?`${numbers(i)} / ${codes[Math.floor(i/2)]}`:'01 / PORTRAIT';$('scene-label').textContent=$('fallback').hidden?labels[Math.floor(i/2)]:'노을 역광 예시';$('flash').hidden=p.id!=='lightning';$('snippet').hidden=true;
+ caption();$('flash').hidden=p.id!=='lightning';$('snippet').hidden=true;
  pickButtons.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===i)));switcher.value=String(i);
  engine?.select(i);update();
 }
@@ -40,15 +51,15 @@ $('copy').addEventListener('click',async()=>{
  try{await navigator.clipboard.writeText(text);$('feedback').textContent='설정 코드를 복사했습니다.';$('copy').textContent='복사 완료';setTimeout(()=>$('copy').textContent='설정 코드 복사',1300);}
  catch{$('snippet').hidden=false;$('snippet').value=text;$('snippet').focus();$('snippet').select();}
 });
-select(0);
+select(fromHash());
 
 function initialize(THREE,makeScenes){
  const r=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});
  r.setClearColor(0x141722);r.outputColorSpace=THREE.SRGBColorSpace;r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.07;
  r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFShadowMap;r.domElement.setAttribute('aria-label','조명 변화가 표시되는 3D 장면');r.domElement.setAttribute('role','img');
  const camera=new THREE.PerspectiveCamera(38,1,.1,100);
- const build=makeScenes(r), scenes=[];
- let active,fx,need=true,selected=0,selection=0,start=performance.now(),animateUntil=0,configured={};
+ const build=makeScenes(r), scenes=new Map();
+ let active,fx,need=true,selected=0,selection=0,start=performance.now(),animateUntil=0;
  let frame=0;
  viewport.prepend(r.domElement);$('static').hidden=true;
  function resize(){
@@ -59,11 +70,11 @@ function initialize(THREE,makeScenes){
  }
  new ResizeObserver(resize).observe(viewport);resize();
  r.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();cancelAnimationFrame(frame);showFallback();});
- r.domElement.addEventListener('webglcontextrestored',()=>{engine=api;setPreview(true);$('plate').textContent=`${numbers(current)} / ${codes[Math.floor(current/2)]}`;$('scene-label').textContent=labels[Math.floor(current/2)];api.select(current);frame=requestAnimationFrame(tick);});
+ r.domElement.addEventListener('webglcontextrestored',()=>{engine=api;setPreview(true);caption();api.select(current);frame=requestAnimationFrame(tick);});
  function apply(t){if(!active)return;fx?.update(t,camera);r.render(active.scene,camera);}
  function tick(ts){
   const t=(ts-start)/1000;
-  if(!document.hidden && sceneReady && (need||animateUntil>0||(enabled&&!reduced.matches&&[3,4,7].includes(selected)))){
+  if(!document.hidden && sceneReady && (need||animateUntil>0||(enabled&&!reduced.matches&&PRESETS[selected].animated))){
    apply(t);need=false;
    // Draw the settled frame even when the last animation frame missed the deadline.
    if(animateUntil>0&&t>=animateUntil)animateUntil=0;
@@ -76,22 +87,22 @@ function initialize(THREE,makeScenes){
   if(kind){r.setRenderTarget(null);r.clear();}
  }
  const api={select(n){
-  const item=++selection, index=Math.floor(n/2);selected=n;fx?.dispose();fx=undefined; animateUntil=0;
+  const item=++selection, p=PRESETS[n], key=build.sceneKey(p);selected=n;fx?.dispose();fx=undefined; animateUntil=0;
   function show(result){
    if(item!==selection || engine!==api)return;
-   active=result;camera.position.fromArray(active.cam);camera.lookAt(...active.look);
+   active=build.study(result,p);camera.position.fromArray(active.cam);camera.lookAt(...active.look);
    fx=createLightingPreset(THREE,active.scene,PRESETS[n].id,{reducedMotion:reduced.matches,...active.fx});
-   fx.configure(configured);sceneReady=true;setLoad();resize();update();
+   sceneReady=true;setLoad();resize();update();
    apply((performance.now()-start)/1000);
   }
-  if(scenes[index]?.scene){show(scenes[index]);return;}
+  if(scenes.get(key)?.scene){show(scenes.get(key));return;}
   sceneReady=false;setLoad('loading');
-  scenes[index]??=build[index]().then(result=>(scenes[index]=result),error=>{scenes[index]=undefined;throw error;});
-  Promise.resolve(scenes[index]).then(show).catch(error=>{
+  if(!scenes.has(key))scenes.set(key,build.load(key).then(result=>{scenes.set(key,result);return result;},error=>{scenes.delete(key);throw error;}));
+  Promise.resolve(scenes.get(key)).then(show).catch(error=>{
    console.warn('Lighting Lab scene:',error.message);
    if(item===selection && engine===api){sceneReady=false;setLoad('error');$('monitor-state').textContent='SCENE UNAVAILABLE';}
   });
- },update(o){configured=o;fx?.configure(o);need=true;},flash(){const t=(performance.now()-start)/1000;if(!sceneReady||t<animateUntil)return;fx?.update(t,camera).trigger();animateUntil=t+1.7;apply(t);need=true;}};
+ },label:build.label,update(o){if(fx&&active){fx.configure(o);build.configureGrade(active,PRESETS[selected].id,o);}need=true;},flash(){const t=(performance.now()-start)/1000;if(!sceneReady||t<animateUntil)return;fx?.update(t,camera).trigger();animateUntil=t+1.7;apply(t);need=true;}};
  frame=requestAnimationFrame(tick); return api;
 }
 function setPreview(isLive){
